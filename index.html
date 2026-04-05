@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>微电网自动化中枢 | MicroGrid Dashboard</title>
+    <link rel="stylesheet" href="https://lf26-cdn-tos.bytecdntp.com/cdn/expire_1-y/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://fastly.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #050505;
+            --panel-bg: rgba(15, 20, 30, 0.8);
+            --border-color: #1a365d;
+            --accent-cyan: #00f3ff;
+            --warning-red: #ff003c;
+            --safe-green: #00ff9d;
+        }
+        body, html { margin: 0; padding: 0; background-color: var(--bg-color); color: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; height: 100vh; overflow: hidden; }
+        
+        /* 网格化布局 */
+        .dashboard { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 80px 120px 1fr 1fr; gap: 15px; padding: 15px; height: 100vh; box-sizing: border-box; background: radial-gradient(circle at center, #111 0%, #000 100%); }
+        
+        /* 泛发光卡片统一样式 */
+        .panel { background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 0 15px rgba(0, 243, 255, 0.05); display: flex; flex-direction: column; position: relative; overflow: hidden; backdrop-filter: blur(10px); }
+        .panel::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 2px; background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent); }
+        
+        /* 顶部标题栏 */
+        .header { grid-column: span 4; display: flex; justify-content: space-between; align-items: center; padding: 0 30px; border: 1px solid var(--border-color); background: rgba(0, 243, 255, 0.05); border-radius: 8px; }
+        .header h1 { font-weight: 300; letter-spacing: 2px; text-transform: uppercase; color: var(--accent-cyan); text-shadow: 0 0 10px rgba(0, 243, 255, 0.5); }
+        .status-indicator { display: flex; align-items: center; gap: 10px; font-family: monospace; font-size: 1.1rem; color: var(--safe-green); }
+        .blink-dot { width: 10px; height: 10px; background-color: var(--safe-green); border-radius: 50%; box-shadow: 0 0 10px var(--safe-green); animation: blink 1s infinite alternate; }
+        @keyframes blink { from { opacity: 1; } to { opacity: 0.3; } }
+
+        /* KPI 数据卡片 */
+        .kpi-card { display: flex; flex-direction: column; justify-content: center; padding: 20px; }
+        .kpi-title { font-size: 0.9rem; color: #8892b0; margin-bottom: 5px; text-transform: uppercase; }
+        .kpi-value { font-size: 2.2rem; font-weight: bold; color: #fff; font-family: 'Courier New', Courier, monospace; display: flex; align-items: baseline; gap: 5px; }
+        .kpi-unit { font-size: 1rem; color: var(--accent-cyan); }
+        
+        /* 核心图表区 */
+        .chart-main { grid-column: span 3; grid-row: span 1; }
+        .chart-gauge { grid-column: span 1; grid-row: span 1; }
+        .chart-bottom-left { grid-column: span 2; grid-row: span 1; }
+        .chart-bottom-right { grid-column: span 2; grid-row: span 1; }
+        
+        .chart-container { flex: 1; width: 100%; height: 100%; min-height: 200px; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <header class="header">
+        <h1><i class="fas fa-microchip"></i> MicroGrid System_Terminal</h1>
+        <div class="status-indicator">
+            <span>[ SYSTEM ONLINE ]</span>
+            <div class="blink-dot"></div>
+        </div>
+    </header>
+
+    <div class="panel kpi-card">
+        <div class="kpi-title">总线输出功率 (Total Power)</div>
+        <div class="kpi-value"><span id="val-power">0.00</span><span class="kpi-unit">kW</span></div>
+    </div>
+    <div class="panel kpi-card">
+        <div class="kpi-title">电网逆变频率 (Grid Freq)</div>
+        <div class="kpi-value"><span id="val-freq">50.00</span><span class="kpi-unit">Hz</span></div>
+    </div>
+    <div class="panel kpi-card">
+        <div class="kpi-title">储能系统温度 (Battery Temp)</div>
+        <div class="kpi-value"><span id="val-temp" style="color: var(--safe-green)">32.5</span><span class="kpi-unit">°C</span></div>
+    </div>
+    <div class="panel kpi-card">
+        <div class="kpi-title">系统算力负载 (CPU Load)</div>
+        <div class="kpi-value"><span id="val-load">12</span><span class="kpi-unit">%</span></div>
+    </div>
+
+    <div class="panel chart-main">
+        <div style="position:absolute; top:10px; left:15px; color:#8892b0; font-size:0.8rem; z-index:10;">实时电压/电流监控波形</div>
+        <div id="chart-wave" class="chart-container"></div>
+    </div>
+
+    <div class="panel chart-gauge">
+        <div id="chart-speed" class="chart-container"></div>
+    </div>
+
+    <div class="panel chart-bottom-left">
+        <div id="chart-energy" class="chart-container"></div>
+    </div>
+
+    <div class="panel chart-bottom-right">
+        <div id="chart-radar" class="chart-container"></div>
+    </div>
+</div>
+
+<script>
+    // 全局暗色主题配置
+    const echartTheme = 'dark';
+    const bgColor = 'transparent';
+
+    // --- 1. 初始化 实时波形图 (电压与电流) ---
+    const waveChart = echarts.init(document.getElementById('chart-wave'), echartTheme);
+    let timeData = [];
+    let voltageData = [];
+    let currentData = [];
+    
+    // 预填 50 个数据点
+    let now = new Date();
+    for (let i = 0; i < 50; i++) {
+        timeData.push([now.getHours(), now.getMinutes(), now.getSeconds()].join(':'));
+        voltageData.push(220 + Math.random() * 5 - 2.5);
+        currentData.push(10 + Math.random() * 2 - 1);
+        now = new Date(now.getTime() - 1000);
+    }
+    timeData.reverse(); voltageData.reverse(); currentData.reverse();
+
+    const waveOption = {
+        backgroundColor: bgColor,
+        tooltip: { trigger: 'axis', axisPointer: { animation: false } },
+        legend: { data: ['母线电压 (V)', '输出电流 (A)'], top: 10, right: 20 },
+        grid: { left: '3%', right: '4%', bottom: '5%', top: '15%', containLabel: true },
+        xAxis: { type: 'category', splitLine: { show: false }, data: timeData },
+        yAxis: [
+            { type: 'value', name: '电压(V)', min: 210, max: 230, splitLine: { lineStyle: { color: '#1a365d' } } },
+            { type: 'value', name: '电流(A)', min: 0, max: 20, splitLine: { show: false } }
+        ],
+        series: [
+            { name: '母线电压 (V)', type: 'line', showSymbol: false, itemStyle: { color: '#00f3ff' }, areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset: 0, color: 'rgba(0,243,255,0.3)'}, {offset: 1, color: 'rgba(0,243,255,0)'}]) }, data: voltageData },
+            { name: '输出电流 (A)', type: 'line', yAxisIndex: 1, showSymbol: false, itemStyle: { color: '#ff003c' }, data: currentData }
+        ]
+    };
+    waveChart.setOption(waveOption);
+
+    // --- 2. 初始化 电机转速仪表盘 ---
+    const speedChart = echarts.init(document.getElementById('chart-speed'), echartTheme);
+    const speedOption = {
+        backgroundColor: bgColor,
+        series: [{
+            type: 'gauge', center: ['50%', '55%'], radius: '85%',
+            axisLine: { lineStyle: { width: 10, color: [[0.3, '#00ff9d'], [0.7, '#00f3ff'], [1, '#ff003c']] } },
+            pointer: { itemStyle: { color: 'auto' } },
+            axisTick: { distance: -10, length: 5, lineStyle: { color: '#fff', width: 1 } },
+            splitLine: { distance: -10, length: 15, lineStyle: { color: '#fff', width: 2 } },
+            axisLabel: { color: 'inherit', distance: 20, fontSize: 10 },
+            detail: { valueAnimation: true, formatter: '{value} RPM', color: 'inherit', fontSize: 16, offsetCenter: [0, '70%'] },
+            data: [{ value: 1200, name: 'MOTOR RPM' }],
+            title: { offsetCenter: [0, '40%'], fontSize: 12, color: '#8892b0' }
+        }]
+    };
+    speedChart.setOption(speedOption);
+
+    // --- 3. 初始化 能源分配饼图 ---
+    const energyChart = echarts.init(document.getElementById('chart-energy'), echartTheme);
+    const energyOption = {
+        backgroundColor: bgColor, title: { text: '系统能耗占比', left: 'center', top: 10, textStyle: { fontSize: 14, color: '#8892b0' } },
+        tooltip: { trigger: 'item' },
+        legend: { orient: 'vertical', left: 'left', top: 'center' },
+        series: [{
+            name: '能耗来源', type: 'pie', radius: ['40%', '70%'], center: ['60%', '55%'],
+            itemStyle: { borderRadius: 5, borderColor: '#050505', borderWidth: 2 },
+            label: { show: false },
+            data: [ { value: 1048, name: '太阳能光伏', itemStyle:{color:'#00f3ff'} }, { value: 735, name: '市电网络', itemStyle:{color:'#3b82f6'} }, { value: 580, name: '备用储能', itemStyle:{color:'#00ff9d'} }, { value: 300, name: '柴油发电机', itemStyle:{color:'#ff003c'} } ]
+        }]
+    };
+    energyChart.setOption(energyOption);
+
+    // --- 4. 初始化 硬件雷达图 ---
+    const radarChart = echarts.init(document.getElementById('chart-radar'), echartTheme);
+    const radarOption = {
+        backgroundColor: bgColor, title: { text: '各子系统健康度', left: 10, top: 10, textStyle: { fontSize: 14, color: '#8892b0' } },
+        radar: { indicator: [ { name: '逆变器', max: 100 }, { name: 'BMS电池', max: 100 }, { name: '通信模组', max: 100 }, { name: '主控MCU', max: 100 }, { name: '散热系统', max: 100 }, { name: '电机驱动', max: 100 } ], center: ['50%', '55%'], radius: '65%', splitArea: { areaStyle: { color: ['rgba(0,243,255,0.05)', 'rgba(0,243,255,0.1)'] } }, axisLine: { lineStyle: { color: 'rgba(0,243,255,0.2)' } }, splitLine: { lineStyle: { color: 'rgba(0,243,255,0.2)' } } },
+        series: [{ type: 'radar', data: [{ value: [98, 95, 100, 99, 85, 92], name: '健康度(%)', itemStyle: { color: '#00f3ff' }, areaStyle: { color: 'rgba(0,243,255,0.3)' } }] }]
+    };
+    radarChart.setOption(radarOption);
+
+    // --- 核心驱动引擎：高频数据模拟注入 ---
+    setInterval(() => {
+        // 1. 模拟生成新波形数据
+        let d = new Date();
+        let timeStr = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => n.toString().padStart(2, '0')).join(':');
+        let newVolt = 220 + Math.random() * 6 - 3;
+        let newCurr = 12 + Math.random() * 4 - 2;
+        
+        timeData.shift(); timeData.push(timeStr);
+        voltageData.shift(); voltageData.push(newVolt);
+        currentData.shift(); currentData.push(newCurr);
+        
+        waveChart.setOption({ xAxis: { data: timeData }, series: [{ data: voltageData }, { data: currentData }] });
+
+        // 2. 模拟电机转速抖动
+        let rpm = Math.floor(1500 + Math.random() * 200 - 100);
+        speedChart.setOption({ series: [{ data: [{ value: rpm, name: 'MOTOR RPM' }] }] });
+
+        // 3. 更新上方 KPI 面板数字
+        document.getElementById('val-power').innerText = ((newVolt * newCurr) / 1000).toFixed(2);
+        
+        // 模拟温度变化及报警变色
+        let temp = (32 + Math.random() * 2).toFixed(1);
+        let tempEl = document.getElementById('val-temp');
+        tempEl.innerText = temp;
+        if(temp > 33.5) { tempEl.style.color = 'var(--warning-red)'; tempEl.style.textShadow = '0 0 10px var(--warning-red)'; } 
+        else { tempEl.style.color = 'var(--safe-green)'; tempEl.style.textShadow = 'none'; }
+        
+        document.getElementById('val-load').innerText = Math.floor(10 + Math.random() * 15);
+
+    }, 1000); // 每 1 秒刷新一次数据
+
+    // 窗口大小变化时自适应
+    window.addEventListener('resize', () => { waveChart.resize(); speedChart.resize(); energyChart.resize(); radarChart.resize(); });
+</script>
+
+</body>
+</html>
