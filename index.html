@@ -1,212 +1,156 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>微电网自动化中枢 | MicroGrid Dashboard</title>
-    <link rel="stylesheet" href="https://lf26-cdn-tos.bytecdntp.com/cdn/expire_1-y/font-awesome/6.0.0/css/all.min.css">
-    <script src="https://fastly.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
-    <style>
-        :root {
-            --bg-color: #050505;
-            --panel-bg: rgba(15, 20, 30, 0.8);
-            --border-color: #1a365d;
-            --accent-cyan: #00f3ff;
-            --warning-red: #ff003c;
-            --safe-green: #00ff9d;
-        }
-        body, html { margin: 0; padding: 0; background-color: var(--bg-color); color: #fff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; height: 100vh; overflow: hidden; }
-        
-        /* 网格化布局 */
-        .dashboard { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 80px 120px 1fr 1fr; gap: 15px; padding: 15px; height: 100vh; box-sizing: border-box; background: radial-gradient(circle at center, #111 0%, #000 100%); }
-        
-        /* 泛发光卡片统一样式 */
-        .panel { background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 8px; box-shadow: 0 0 15px rgba(0, 243, 255, 0.05); display: flex; flex-direction: column; position: relative; overflow: hidden; backdrop-filter: blur(10px); }
-        .panel::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 2px; background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent); }
-        
-        /* 顶部标题栏 */
-        .header { grid-column: span 4; display: flex; justify-content: space-between; align-items: center; padding: 0 30px; border: 1px solid var(--border-color); background: rgba(0, 243, 255, 0.05); border-radius: 8px; }
-        .header h1 { font-weight: 300; letter-spacing: 2px; text-transform: uppercase; color: var(--accent-cyan); text-shadow: 0 0 10px rgba(0, 243, 255, 0.5); }
-        .status-indicator { display: flex; align-items: center; gap: 10px; font-family: monospace; font-size: 1.1rem; color: var(--safe-green); }
-        .blink-dot { width: 10px; height: 10px; background-color: var(--safe-green); border-radius: 50%; box-shadow: 0 0 10px var(--safe-green); animation: blink 1s infinite alternate; }
-        @keyframes blink { from { opacity: 1; } to { opacity: 0.3; } }
-
-        /* KPI 数据卡片 */
-        .kpi-card { display: flex; flex-direction: column; justify-content: center; padding: 20px; }
-        .kpi-title { font-size: 0.9rem; color: #8892b0; margin-bottom: 5px; text-transform: uppercase; }
-        .kpi-value { font-size: 2.2rem; font-weight: bold; color: #fff; font-family: 'Courier New', Courier, monospace; display: flex; align-items: baseline; gap: 5px; }
-        .kpi-unit { font-size: 1rem; color: var(--accent-cyan); }
-        
-        /* 核心图表区 */
-        .chart-main { grid-column: span 3; grid-row: span 1; }
-        .chart-gauge { grid-column: span 1; grid-row: span 1; }
-        .chart-bottom-left { grid-column: span 2; grid-row: span 1; }
-        .chart-bottom-right { grid-column: span 2; grid-row: span 1; }
-        
-        .chart-container { flex: 1; width: 100%; height: 100%; min-height: 200px; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="微电网设备、遥测、告警与控制指令一体化监控台。">
+  <title>微电网运行中枢 | LYF IoT</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <script src="https://fastly.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <style>
+    :root { color-scheme: dark; --bg:#070a0c; --panel:#10161a; --panel-2:#0b1013; --line:#29343a; --ink:#edf4f1; --muted:#8d9ca2; --cyan:#49d6ca; --green:#60d394; --amber:#f3b95f; --red:#ee6c73; }
+    * { box-sizing: border-box; }
+    body { margin:0; min-width:320px; min-height:100vh; color:var(--ink); background:var(--bg); font-family:Inter,"Segoe UI","PingFang SC",sans-serif; }
+    button,input,select { font:inherit; }
+    .dashboard { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:12px; width:min(1560px,100%); min-height:100vh; margin:auto; padding:12px; }
+    .topbar { grid-column:1/-1; min-height:64px; display:flex; align-items:center; gap:18px; padding:10px 16px; border:1px solid var(--line); background:#0b1013; }
+    .brand { min-width:0; margin-right:auto; }
+    .brand h1 { margin:0; font:700 1.03rem/1.25 "SFMono-Regular",Consolas,monospace; letter-spacing:0; }
+    .brand p { margin:4px 0 0; color:var(--muted); font-size:.74rem; }
+    .connection { display:flex; align-items:center; gap:8px; color:var(--green); font:700 .72rem Consolas,monospace; white-space:nowrap; }
+    .connection-dot { width:8px; height:8px; border-radius:50%; background:currentColor; box-shadow:0 0 10px currentColor; }
+    .icon-button { display:grid; width:38px; height:38px; place-items:center; flex:0 0 auto; padding:0; color:var(--muted); border:1px solid var(--line); border-radius:5px; background:var(--panel); text-decoration:none; cursor:pointer; }
+    .icon-button:hover,.icon-button:focus-visible { color:var(--cyan); border-color:var(--cyan); outline:none; }
+    .panel { position:relative; min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:6px; background:var(--panel); }
+    .panel::before { content:""; position:absolute; inset:0 auto 0 0; width:2px; background:var(--cyan); opacity:.55; }
+    .kpi { grid-column:span 3; min-height:112px; padding:18px 20px; }
+    .kpi-label { color:var(--muted); font-size:.75rem; }
+    .kpi-value { margin-top:15px; font:700 2rem/1 Consolas,monospace; }
+    .kpi-value small { margin-left:6px; color:var(--cyan); font-size:.75rem; font-weight:600; }
+    .kpi-delta { position:absolute; right:16px; bottom:16px; color:var(--muted); font:.68rem Consolas,monospace; }
+    .wave-panel { grid-column:span 8; height:340px; }
+    .device-panel { grid-column:span 4; height:340px; padding:18px; }
+    .energy-panel,.health-panel { grid-column:span 4; height:300px; }
+    .alerts-panel { grid-column:span 4; height:300px; padding:18px; }
+    .panel-head { display:flex; align-items:start; justify-content:space-between; gap:12px; margin-bottom:16px; }
+    .panel-title { margin:0; font-size:.86rem; }
+    .panel-note { color:var(--muted); font:.65rem Consolas,monospace; }
+    .chart { width:100%; height:100%; min-height:220px; }
+    .device-name { margin:3px 0 4px; font-size:1.25rem; }
+    .device-kind { color:var(--cyan); font:.72rem Consolas,monospace; }
+    .device-grid { display:grid; grid-template-columns:1fr 1fr; gap:1px; margin:20px 0; background:var(--line); border:1px solid var(--line); }
+    .device-field { min-width:0; padding:11px; background:var(--panel-2); }
+    .device-field span { display:block; color:var(--muted); font-size:.66rem; }
+    .device-field strong { display:block; margin-top:5px; overflow:hidden; font:600 .75rem Consolas,monospace; text-overflow:ellipsis; white-space:nowrap; }
+    .command-row { display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:8px; }
+    select,.command-button { min-height:38px; color:var(--ink); border:1px solid var(--line); border-radius:4px; background:#090e11; }
+    select { min-width:0; padding:0 10px; }
+    .command-button { padding:0 13px; color:#06110e; border-color:var(--green); background:var(--green); font-weight:700; cursor:pointer; }
+    .command-button:disabled { opacity:.5; cursor:wait; }
+    .command-status { min-height:18px; margin-top:8px; color:var(--muted); font-size:.7rem; }
+    .alert-list { display:grid; gap:8px; max-height:230px; overflow:auto; padding-right:3px; }
+    .alert-item { display:grid; grid-template-columns:8px minmax(0,1fr) auto; gap:10px; align-items:start; padding:10px; border:1px solid var(--line); background:var(--panel-2); }
+    .alert-mark { width:7px; height:7px; margin-top:5px; border-radius:50%; background:var(--amber); }
+    .alert-copy strong { display:block; font-size:.74rem; }
+    .alert-copy p { margin:4px 0 0; color:var(--muted); font-size:.7rem; line-height:1.45; }
+    .alert-copy time { display:block; margin-top:5px; color:#68777d; font:.62rem Consolas,monospace; }
+    .ack-button { width:30px; height:30px; color:var(--cyan); border:1px solid var(--line); border-radius:4px; background:transparent; cursor:pointer; }
+    .ack-button[disabled] { color:var(--muted); cursor:default; }
+    .source-badge { display:inline-flex; align-items:center; height:22px; padding:0 7px; color:var(--amber); border:1px solid rgba(243,185,95,.42); border-radius:3px; background:rgba(243,185,95,.08); font:700 .62rem Consolas,monospace; }
+    .empty { padding:24px 10px; color:var(--muted); text-align:center; font-size:.78rem; }
+    @media(max-width:1050px){ .kpi{grid-column:span 6}.wave-panel{grid-column:1/-1}.device-panel{grid-column:span 6}.energy-panel,.health-panel,.alerts-panel{grid-column:span 6} }
+    @media(max-width:700px){ .dashboard{display:block;padding:8px}.topbar,.panel{margin-bottom:8px}.topbar{flex-wrap:wrap}.connection{order:3;width:100%}.kpi{min-height:100px}.wave-panel,.device-panel,.energy-panel,.health-panel,.alerts-panel{height:310px}.device-panel,.alerts-panel{height:auto;min-height:310px}.brand p{white-space:normal}.kpi-value{font-size:1.7rem} }
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+  </style>
 </head>
 <body>
-
-<div class="dashboard">
-    <header class="header">
-        <h1><i class="fas fa-microchip"></i> MicroGrid System_Terminal</h1>
-        <div class="status-indicator">
-            <span>[ SYSTEM ONLINE ]</span>
-            <div class="blink-dot"></div>
-        </div>
+  <main class="dashboard">
+    <header class="topbar">
+      <div class="brand"><h1>MICROGRID / OPERATIONS</h1><p>设备遥测、告警与数字孪生控制</p></div>
+      <div class="connection"><span class="connection-dot"></span><span id="connection-label">正在连接后端</span></div>
+      <button class="icon-button" id="pause-stream" type="button" title="暂停刷新" aria-label="暂停刷新"><i class="fa-solid fa-pause"></i></button>
+      <button class="icon-button" id="refresh-stream" type="button" title="立即刷新" aria-label="立即刷新"><i class="fa-solid fa-rotate"></i></button>
+      <a class="icon-button" href="https://www.lyf233.cn" title="返回主站" aria-label="返回主站"><i class="fa-solid fa-house"></i></a>
     </header>
 
-    <div class="panel kpi-card">
-        <div class="kpi-title">总线输出功率 (Total Power)</div>
-        <div class="kpi-value"><span id="val-power">0.00</span><span class="kpi-unit">kW</span></div>
-    </div>
-    <div class="panel kpi-card">
-        <div class="kpi-title">电网逆变频率 (Grid Freq)</div>
-        <div class="kpi-value"><span id="val-freq">50.00</span><span class="kpi-unit">Hz</span></div>
-    </div>
-    <div class="panel kpi-card">
-        <div class="kpi-title">储能系统温度 (Battery Temp)</div>
-        <div class="kpi-value"><span id="val-temp" style="color: var(--safe-green)">32.5</span><span class="kpi-unit">°C</span></div>
-    </div>
-    <div class="panel kpi-card">
-        <div class="kpi-title">系统算力负载 (CPU Load)</div>
-        <div class="kpi-value"><span id="val-load">12</span><span class="kpi-unit">%</span></div>
-    </div>
+    <section class="panel kpi"><div class="kpi-label">总线输出功率</div><div class="kpi-value"><span id="val-power">--</span><small>kW</small></div><span class="kpi-delta" id="power-delta">等待数据</span></section>
+    <section class="panel kpi"><div class="kpi-label">逆变频率</div><div class="kpi-value"><span id="val-freq">--</span><small>Hz</small></div><span class="kpi-delta">TARGET 50.00</span></section>
+    <section class="panel kpi"><div class="kpi-label">储能温度</div><div class="kpi-value"><span id="val-temp">--</span><small>°C</small></div><span class="kpi-delta" id="temp-state">等待数据</span></section>
+    <section class="panel kpi"><div class="kpi-label">控制器负载</div><div class="kpi-value"><span id="val-load">--</span><small>%</small></div><span class="kpi-delta" id="sample-time">--:--:--</span></section>
 
-    <div class="panel chart-main">
-        <div style="position:absolute; top:10px; left:15px; color:#8892b0; font-size:0.8rem; z-index:10;">实时电压/电流监控波形</div>
-        <div id="chart-wave" class="chart-container"></div>
-    </div>
+    <section class="panel wave-panel"><div id="wave-chart" class="chart" aria-label="电压与电流历史曲线"></div></section>
+    <section class="panel device-panel">
+      <div class="panel-head"><div><p class="panel-note">ACTIVE DEVICE</p><h2 class="device-name" id="device-name">读取设备</h2><span class="device-kind" id="device-kind">--</span></div><span class="source-badge" id="source-badge">CONNECTING</span></div>
+      <div class="device-grid">
+        <div class="device-field"><span>设备 ID</span><strong id="device-id">--</strong></div>
+        <div class="device-field"><span>位置</span><strong id="device-location">--</strong></div>
+        <div class="device-field"><span>协议</span><strong id="device-protocol">--</strong></div>
+        <div class="device-field"><span>最后在线</span><strong id="device-seen">--</strong></div>
+      </div>
+      <label class="panel-note" for="command-mode">运行模式</label>
+      <div class="command-row"><select id="command-mode"><option value="normal">标准调度</option><option value="eco">经济运行</option><option value="peak">峰值支撑</option></select><button class="command-button" id="send-command" type="button">下发</button></div>
+      <div class="command-status" id="command-status">数字孪生指令会保存在后端审计记录中</div>
+    </section>
 
-    <div class="panel chart-gauge">
-        <div id="chart-speed" class="chart-container"></div>
-    </div>
+    <section class="panel energy-panel"><div id="energy-chart" class="chart" aria-label="能源构成"></div></section>
+    <section class="panel health-panel"><div id="health-chart" class="chart" aria-label="子系统健康度"></div></section>
+    <section class="panel alerts-panel"><div class="panel-head"><h2 class="panel-title">事件与告警</h2><span class="panel-note" id="alert-count">0 OPEN</span></div><div class="alert-list" id="alert-list"><div class="empty">正在读取事件</div></div></section>
+  </main>
 
-    <div class="panel chart-bottom-left">
-        <div id="chart-energy" class="chart-container"></div>
-    </div>
+  <script>
+    const API_ROOT = ['localhost','127.0.0.1'].includes(location.hostname) ? 'http://127.0.0.1:8090/api/v1' : '/api/v1';
+    const charts = {
+      wave: echarts.init(document.getElementById('wave-chart'),'dark'),
+      energy: echarts.init(document.getElementById('energy-chart'),'dark'),
+      health: echarts.init(document.getElementById('health-chart'),'dark'),
+    };
+    let paused = false;
+    let latest = null;
 
-    <div class="panel chart-bottom-right">
-        <div id="chart-radar" class="chart-container"></div>
-    </div>
-</div>
+    const baseText = { color:'#8d9ca2', fontFamily:'Segoe UI' };
+    charts.wave.setOption({ backgroundColor:'transparent', title:{text:'母线电压 / 输出电流',left:18,top:14,textStyle:{...baseText,fontSize:13}}, tooltip:{trigger:'axis'}, legend:{data:['电压 V','电流 A'],right:18,top:14,textStyle:baseText}, grid:{left:55,right:55,top:62,bottom:36}, xAxis:{type:'category',boundaryGap:false,data:[],axisLine:{lineStyle:{color:'#29343a'}},axisLabel:{color:'#68777d'}}, yAxis:[{type:'value',name:'V',scale:true,axisLabel:{color:'#8d9ca2'},splitLine:{lineStyle:{color:'#202a2f'}}},{type:'value',name:'A',scale:true,axisLabel:{color:'#8d9ca2'},splitLine:{show:false}}], series:[{name:'电压 V',type:'line',showSymbol:false,smooth:.22,data:[],lineStyle:{color:'#49d6ca',width:2},areaStyle:{color:'rgba(73,214,202,.10)'}},{name:'电流 A',type:'line',yAxisIndex:1,showSymbol:false,smooth:.22,data:[],lineStyle:{color:'#f3b95f',width:2}}] });
+    charts.energy.setOption({ backgroundColor:'transparent',title:{text:'能源构成',left:18,top:14,textStyle:{...baseText,fontSize:13}},tooltip:{trigger:'item',formatter:'{b}<br>{c}%'},legend:{bottom:12,textStyle:baseText},series:[{type:'pie',radius:['42%','68%'],center:['50%','48%'],label:{show:false},itemStyle:{borderColor:'#10161a',borderWidth:3},data:[]}] });
+    charts.health.setOption({ backgroundColor:'transparent',title:{text:'子系统健康度',left:18,top:14,textStyle:{...baseText,fontSize:13}},radar:{center:['50%','56%'],radius:'66%',indicator:['逆变器','电池','通信','控制器','散热','电机'].map(name=>({name,max:100})),axisName:{color:'#8d9ca2'},splitLine:{lineStyle:{color:'#29343a'}},axisLine:{lineStyle:{color:'#29343a'}},splitArea:{areaStyle:{color:['rgba(73,214,202,.02)','rgba(73,214,202,.06)']}}},series:[{type:'radar',data:[{value:[0,0,0,0,0,0],areaStyle:{color:'rgba(73,214,202,.2)'},lineStyle:{color:'#49d6ca'},itemStyle:{color:'#49d6ca'}}]}] });
 
-<script>
-    // 全局暗色主题配置
-    const echartTheme = 'dark';
-    const bgColor = 'transparent';
+    function text(id,value){ document.getElementById(id).textContent=value; }
+    function clock(value){ if(!value)return '--'; return new Date(value).toLocaleTimeString('zh-CN',{hour12:false}); }
+    async function api(path,options={}){ const response=await fetch(API_ROOT+path,{credentials:'include',...options,headers:{'Content-Type':'application/json',...(options.headers||{})},signal:AbortSignal.timeout(9000)}); if(!response.ok)throw new Error(`${response.status} ${response.statusText}`); return response.status===204?null:response.json(); }
 
-    // --- 1. 初始化 实时波形图 (电压与电流) ---
-    const waveChart = echarts.init(document.getElementById('chart-wave'), echartTheme);
-    let timeData = [];
-    let voltageData = [];
-    let currentData = [];
-    
-    // 预填 50 个数据点
-    let now = new Date();
-    for (let i = 0; i < 50; i++) {
-        timeData.push([now.getHours(), now.getMinutes(), now.getSeconds()].join(':'));
-        voltageData.push(220 + Math.random() * 5 - 2.5);
-        currentData.push(10 + Math.random() * 2 - 1);
-        now = new Date(now.getTime() - 1000);
+    function render(data){
+      latest=data;
+      const points=data.telemetry||[];
+      const last=points.at(-1);
+      if(!last)return;
+      text('val-power',last.power.toFixed(2)); text('val-freq',last.frequency.toFixed(2)); text('val-temp',last.temperature.toFixed(1)); text('val-load',last.load_percent.toFixed(0));
+      text('sample-time',clock(last.recorded_at)); text('temp-state',last.temperature>38?'温度偏高':'THERMAL NORMAL');
+      const previous=points.at(-2); text('power-delta',previous?`${last.power>=previous.power?'▲':'▼'} ${Math.abs(last.power-previous.power).toFixed(2)} kW`:'BASELINE');
+      text('device-name',data.device.name); text('device-kind',data.device.kind.toUpperCase()); text('device-id',data.device.id); text('device-location',data.device.location||'未配置'); text('device-protocol',data.device.metadata.protocol||'HTTPS'); text('device-seen',clock(data.device.last_seen_at));
+      text('source-badge',data.source==='digital-twin'?'DIGITAL TWIN':'LIVE DEVICE'); text('connection-label',data.source==='digital-twin'?'数字孪生在线':'真实设备在线');
+      charts.wave.setOption({xAxis:{data:points.map(item=>clock(item.recorded_at))},series:[{data:points.map(item=>item.voltage)},{data:points.map(item=>item.current)}]});
+      const energy=last.energy||{}; charts.energy.setOption({series:[{data:[{name:'光伏',value:energy.solar||0,itemStyle:{color:'#49d6ca'}},{name:'市电',value:energy.grid||0,itemStyle:{color:'#8296a1'}},{name:'储能',value:energy.storage||0,itemStyle:{color:'#60d394'}},{name:'发电机',value:energy.generator||0,itemStyle:{color:'#f3b95f'}}]}]});
+      const health=last.health||{}; charts.health.setOption({series:[{data:[{value:[health.inverter,health.battery,health.communication,health.controller,health.cooling,health.motor]}]}]});
+      renderAlerts(data.alerts||[]);
     }
-    timeData.reverse(); voltageData.reverse(); currentData.reverse();
 
-    const waveOption = {
-        backgroundColor: bgColor,
-        tooltip: { trigger: 'axis', axisPointer: { animation: false } },
-        legend: { data: ['母线电压 (V)', '输出电流 (A)'], top: 10, right: 20 },
-        grid: { left: '3%', right: '4%', bottom: '5%', top: '15%', containLabel: true },
-        xAxis: { type: 'category', splitLine: { show: false }, data: timeData },
-        yAxis: [
-            { type: 'value', name: '电压(V)', min: 210, max: 230, splitLine: { lineStyle: { color: '#1a365d' } } },
-            { type: 'value', name: '电流(A)', min: 0, max: 20, splitLine: { show: false } }
-        ],
-        series: [
-            { name: '母线电压 (V)', type: 'line', showSymbol: false, itemStyle: { color: '#00f3ff' }, areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset: 0, color: 'rgba(0,243,255,0.3)'}, {offset: 1, color: 'rgba(0,243,255,0)'}]) }, data: voltageData },
-            { name: '输出电流 (A)', type: 'line', yAxisIndex: 1, showSymbol: false, itemStyle: { color: '#ff003c' }, data: currentData }
-        ]
-    };
-    waveChart.setOption(waveOption);
+    function renderAlerts(alerts){
+      const open=alerts.filter(item=>!item.acknowledged_at); text('alert-count',`${open.length} OPEN`);
+      const list=document.getElementById('alert-list');
+      if(!alerts.length){ list.innerHTML='<div class="empty">暂无事件</div>'; return; }
+      list.innerHTML=alerts.map(item=>`<article class="alert-item"><span class="alert-mark" style="background:${item.severity==='critical'?'var(--red)':item.severity==='warning'?'var(--amber)':'var(--cyan)'}"></span><div class="alert-copy"><strong>${item.code}</strong><p>${item.message}</p><time>${new Date(item.created_at).toLocaleString('zh-CN',{hour12:false})}</time></div><button class="ack-button" data-alert="${item.id}" ${item.acknowledged_at?'disabled':''} title="${item.acknowledged_at?'已确认':'确认事件'}" aria-label="${item.acknowledged_at?'已确认':'确认事件'}"><i class="fa-solid fa-check"></i></button></article>`).join('');
+      list.querySelectorAll('[data-alert]:not([disabled])').forEach(button=>button.onclick=async()=>{ button.disabled=true; try{await api(`/iot/alerts/${button.dataset.alert}/ack`,{method:'PUT'}); await refresh();}catch(error){button.disabled=false; text('connection-label','事件确认失败');} });
+    }
 
-    // --- 2. 初始化 电机转速仪表盘 ---
-    const speedChart = echarts.init(document.getElementById('chart-speed'), echartTheme);
-    const speedOption = {
-        backgroundColor: bgColor,
-        series: [{
-            type: 'gauge', center: ['50%', '55%'], radius: '85%',
-            axisLine: { lineStyle: { width: 10, color: [[0.3, '#00ff9d'], [0.7, '#00f3ff'], [1, '#ff003c']] } },
-            pointer: { itemStyle: { color: 'auto' } },
-            axisTick: { distance: -10, length: 5, lineStyle: { color: '#fff', width: 1 } },
-            splitLine: { distance: -10, length: 15, lineStyle: { color: '#fff', width: 2 } },
-            axisLabel: { color: 'inherit', distance: 20, fontSize: 10 },
-            detail: { valueAnimation: true, formatter: '{value} RPM', color: 'inherit', fontSize: 16, offsetCenter: [0, '70%'] },
-            data: [{ value: 1200, name: 'MOTOR RPM' }],
-            title: { offsetCenter: [0, '40%'], fontSize: 12, color: '#8892b0' }
-        }]
-    };
-    speedChart.setOption(speedOption);
+    async function refresh(){
+      if(paused)return;
+      try{ render(await api('/iot/overview')); document.querySelector('.connection').style.color='var(--green)'; }
+      catch(error){ text('connection-label','后端连接中断'); document.querySelector('.connection').style.color='var(--red)'; console.warn(error); }
+    }
 
-    // --- 3. 初始化 能源分配饼图 ---
-    const energyChart = echarts.init(document.getElementById('chart-energy'), echartTheme);
-    const energyOption = {
-        backgroundColor: bgColor, title: { text: '系统能耗占比', left: 'center', top: 10, textStyle: { fontSize: 14, color: '#8892b0' } },
-        tooltip: { trigger: 'item' },
-        legend: { orient: 'vertical', left: 'left', top: 'center' },
-        series: [{
-            name: '能耗来源', type: 'pie', radius: ['40%', '70%'], center: ['60%', '55%'],
-            itemStyle: { borderRadius: 5, borderColor: '#050505', borderWidth: 2 },
-            label: { show: false },
-            data: [ { value: 1048, name: '太阳能光伏', itemStyle:{color:'#00f3ff'} }, { value: 735, name: '市电网络', itemStyle:{color:'#3b82f6'} }, { value: 580, name: '备用储能', itemStyle:{color:'#00ff9d'} }, { value: 300, name: '柴油发电机', itemStyle:{color:'#ff003c'} } ]
-        }]
-    };
-    energyChart.setOption(energyOption);
-
-    // --- 4. 初始化 硬件雷达图 ---
-    const radarChart = echarts.init(document.getElementById('chart-radar'), echartTheme);
-    const radarOption = {
-        backgroundColor: bgColor, title: { text: '各子系统健康度', left: 10, top: 10, textStyle: { fontSize: 14, color: '#8892b0' } },
-        radar: { indicator: [ { name: '逆变器', max: 100 }, { name: 'BMS电池', max: 100 }, { name: '通信模组', max: 100 }, { name: '主控MCU', max: 100 }, { name: '散热系统', max: 100 }, { name: '电机驱动', max: 100 } ], center: ['50%', '55%'], radius: '65%', splitArea: { areaStyle: { color: ['rgba(0,243,255,0.05)', 'rgba(0,243,255,0.1)'] } }, axisLine: { lineStyle: { color: 'rgba(0,243,255,0.2)' } }, splitLine: { lineStyle: { color: 'rgba(0,243,255,0.2)' } } },
-        series: [{ type: 'radar', data: [{ value: [98, 95, 100, 99, 85, 92], name: '健康度(%)', itemStyle: { color: '#00f3ff' }, areaStyle: { color: 'rgba(0,243,255,0.3)' } }] }]
-    };
-    radarChart.setOption(radarOption);
-
-    // --- 核心驱动引擎：高频数据模拟注入 ---
-    setInterval(() => {
-        // 1. 模拟生成新波形数据
-        let d = new Date();
-        let timeStr = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => n.toString().padStart(2, '0')).join(':');
-        let newVolt = 220 + Math.random() * 6 - 3;
-        let newCurr = 12 + Math.random() * 4 - 2;
-        
-        timeData.shift(); timeData.push(timeStr);
-        voltageData.shift(); voltageData.push(newVolt);
-        currentData.shift(); currentData.push(newCurr);
-        
-        waveChart.setOption({ xAxis: { data: timeData }, series: [{ data: voltageData }, { data: currentData }] });
-
-        // 2. 模拟电机转速抖动
-        let rpm = Math.floor(1500 + Math.random() * 200 - 100);
-        speedChart.setOption({ series: [{ data: [{ value: rpm, name: 'MOTOR RPM' }] }] });
-
-        // 3. 更新上方 KPI 面板数字
-        document.getElementById('val-power').innerText = ((newVolt * newCurr) / 1000).toFixed(2);
-        
-        // 模拟温度变化及报警变色
-        let temp = (32 + Math.random() * 2).toFixed(1);
-        let tempEl = document.getElementById('val-temp');
-        tempEl.innerText = temp;
-        if(temp > 33.5) { tempEl.style.color = 'var(--warning-red)'; tempEl.style.textShadow = '0 0 10px var(--warning-red)'; } 
-        else { tempEl.style.color = 'var(--safe-green)'; tempEl.style.textShadow = 'none'; }
-        
-        document.getElementById('val-load').innerText = Math.floor(10 + Math.random() * 15);
-
-    }, 1000); // 每 1 秒刷新一次数据
-
-    // 窗口大小变化时自适应
-    window.addEventListener('resize', () => { waveChart.resize(); speedChart.resize(); energyChart.resize(); radarChart.resize(); });
-</script>
-
+    document.getElementById('pause-stream').onclick=()=>{ paused=!paused; const button=document.getElementById('pause-stream'); button.innerHTML=`<i class="fa-solid fa-${paused?'play':'pause'}"></i>`; button.title=paused?'继续刷新':'暂停刷新'; button.setAttribute('aria-label',button.title); text('connection-label',paused?'数据刷新已暂停':(latest?.source==='digital-twin'?'数字孪生在线':'正在连接后端')); if(!paused)refresh(); };
+    document.getElementById('refresh-stream').onclick=()=>{ paused=false; refresh(); };
+    document.getElementById('send-command').onclick=async()=>{ const button=document.getElementById('send-command'); button.disabled=true; text('command-status','正在下发并写入审计记录'); try{const result=await api('/iot/commands',{method:'POST',body:JSON.stringify({device_id:latest?.device?.id||'microgrid-demo-01',command:'set_mode',payload:{mode:document.getElementById('command-mode').value}})}); text('command-status',`${clock(new Date())} · ${result.result.message}`); await refresh();}catch(error){text('command-status','指令失败：当前设备不允许公开控制');}finally{button.disabled=false;} };
+    addEventListener('resize',()=>Object.values(charts).forEach(chart=>chart.resize()));
+    refresh(); setInterval(refresh,5000);
+  </script>
 </body>
 </html>
