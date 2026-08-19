@@ -28,6 +28,21 @@
     .kpi-value { margin-top:15px; font:700 2rem/1 Consolas,monospace; }
     .kpi-value small { margin-left:6px; color:var(--cyan); font-size:.75rem; font-weight:600; }
     .kpi-delta { position:absolute; right:16px; bottom:16px; color:var(--muted); font:.68rem Consolas,monospace; }
+    .twin-band { position:relative; grid-column:1/-1; height:370px; overflow:hidden; border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:#080e11; isolation:isolate; }
+    .twin-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
+    .twin-canvas:active { cursor:grabbing; }
+    .twin-head,.twin-detail,.twin-legend { position:absolute; z-index:2; pointer-events:none; }
+    .twin-head { top:18px; left:20px; }
+    .twin-head span,.twin-detail span { color:var(--cyan); font:700 .62rem Consolas,monospace; }
+    .twin-head h2 { margin:5px 0 0; font-size:1rem; }
+    .twin-head p { margin:6px 0 0; color:var(--muted); font-size:.7rem; }
+    .twin-detail { right:20px; top:18px; width:min(270px,38%); padding:13px 14px; border:1px solid rgba(73,214,202,.24); background:rgba(7,12,15,.78); backdrop-filter:blur(10px); }
+    .twin-detail strong { display:block; margin:5px 0 4px; font-size:.82rem; }
+    .twin-detail p { margin:0; color:var(--muted); font-size:.68rem; line-height:1.5; }
+    .twin-legend { left:20px; bottom:17px; display:flex; gap:12px; color:var(--muted); font:.62rem Consolas,monospace; }
+    .twin-legend i { display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:var(--cyan); box-shadow:0 0 8px currentColor; }
+    .twin-legend span:nth-child(2) i { background:var(--amber); }
+    .twin-legend span:nth-child(3) i { background:var(--green); }
     .wave-panel { grid-column:span 8; height:340px; }
     .device-panel { grid-column:span 4; height:340px; padding:18px; }
     .energy-panel,.health-panel { grid-column:span 4; height:300px; }
@@ -59,7 +74,7 @@
     .source-badge { display:inline-flex; align-items:center; height:22px; padding:0 7px; color:var(--amber); border:1px solid rgba(243,185,95,.42); border-radius:3px; background:rgba(243,185,95,.08); font:700 .62rem Consolas,monospace; }
     .empty { padding:24px 10px; color:var(--muted); text-align:center; font-size:.78rem; }
     @media(max-width:1050px){ .kpi{grid-column:span 6}.wave-panel{grid-column:1/-1}.device-panel{grid-column:span 6}.energy-panel,.health-panel,.alerts-panel{grid-column:span 6} }
-    @media(max-width:700px){ .dashboard{display:block;padding:8px}.topbar,.panel{margin-bottom:8px}.topbar{flex-wrap:wrap}.connection{order:3;width:100%}.kpi{min-height:100px}.wave-panel,.device-panel,.energy-panel,.health-panel,.alerts-panel{height:310px}.device-panel,.alerts-panel{height:auto;min-height:310px}.brand p{white-space:normal}.kpi-value{font-size:1.7rem} }
+    @media(max-width:700px){ .dashboard{display:block;padding:8px}.topbar,.panel,.twin-band{margin-bottom:8px}.topbar{flex-wrap:wrap}.connection{order:3;width:100%}.kpi{min-height:100px}.twin-band{height:330px}.twin-detail{top:auto;right:10px;bottom:12px;width:calc(100% - 20px)}.twin-head{top:14px;left:14px}.twin-legend{display:none}.wave-panel,.device-panel,.energy-panel,.health-panel,.alerts-panel{height:310px}.device-panel,.alerts-panel{height:auto;min-height:310px}.brand p{white-space:normal}.kpi-value{font-size:1.7rem} }
     @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
   </style>
 </head>
@@ -78,6 +93,13 @@
     <section class="panel kpi"><div class="kpi-label">逆变频率</div><div class="kpi-value"><span id="val-freq">--</span><small>Hz</small></div><span class="kpi-delta">TARGET 50.00</span></section>
     <section class="panel kpi"><div class="kpi-label">储能温度</div><div class="kpi-value"><span id="val-temp">--</span><small>°C</small></div><span class="kpi-delta" id="temp-state">等待数据</span></section>
     <section class="panel kpi"><div class="kpi-label">控制器负载</div><div class="kpi-value"><span id="val-load">--</span><small>%</small></div><span class="kpi-delta" id="sample-time">--:--:--</span></section>
+
+    <section class="twin-band" aria-labelledby="twin-title">
+      <canvas class="twin-canvas" id="iot-twin" aria-label="可交互的微电网三维数字孪生"></canvas>
+      <div class="twin-head"><span>REAL-TIME DIGITAL TWIN</span><h2 id="twin-title">微电网能量网络</h2><p>拖动旋转 · 滚轮缩放 · 点击设备检查状态</p></div>
+      <div class="twin-detail"><span id="twin-code">SYSTEM / LIVE</span><strong id="twin-name">等待遥测数据</strong><p id="twin-description">场景将跟随光伏、市电、储能与负载数据实时变化。</p></div>
+      <div class="twin-legend"><span><i></i>能量流</span><span><i></i>电网输入</span><span><i></i>健康设备</span></div>
+    </section>
 
     <section class="panel wave-panel"><div id="wave-chart" class="chart" aria-label="电压与电流历史曲线"></div></section>
     <section class="panel device-panel">
@@ -119,6 +141,7 @@
 
     function render(data){
       latest=data;
+      window.iotLatestOverview=data;
       const points=data.telemetry||[];
       const last=points.at(-1);
       if(!last)return;
@@ -131,6 +154,7 @@
       const energy=last.energy||{}; charts.energy.setOption({series:[{data:[{name:'光伏',value:energy.solar||0,itemStyle:{color:'#49d6ca'}},{name:'市电',value:energy.grid||0,itemStyle:{color:'#8296a1'}},{name:'储能',value:energy.storage||0,itemStyle:{color:'#60d394'}},{name:'发电机',value:energy.generator||0,itemStyle:{color:'#f3b95f'}}]}]});
       const health=last.health||{}; charts.health.setOption({series:[{data:[{value:[health.inverter,health.battery,health.communication,health.controller,health.cooling,health.motor]}]}]});
       renderAlerts(data.alerts||[]);
+      window.dispatchEvent(new CustomEvent('iot:telemetry',{detail:data}));
     }
 
     function renderAlerts(alerts){
@@ -153,5 +177,8 @@
     addEventListener('resize',()=>Object.values(charts).forEach(chart=>chart.resize()));
     refresh(); setInterval(refresh,5000);
   </script>
+  <script src="https://fastly.jsdelivr.net/npm/three@0.128.0/build/three.min.js" crossorigin="anonymous"></script>
+  <script src="https://fastly.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js" crossorigin="anonymous"></script>
+  <script src="./assets/iot-twin.js?v=20260817-1"></script>
 </body>
 </html>
